@@ -28,9 +28,40 @@ if (!process.env.VELITE_STARTED && (isDev || isBuild)) {
  * sitio en silencio (analítica, fuentes, imágenes de YouTube) y se mide página por página, no se
  * adivina. Queda anotado como el paso siguiente.
  */
+/**
+ * La CSP, medida contra las páginas reales el 2026-12-19 (portada, /chat, /blog, /call, /ads):
+ * los únicos orígenes externos que el sitio carga son Microsoft Clarity y el píxel de Meta.
+ * No hay iframes y las fuentes son locales (next/font/google las descarga en el build).
+ *
+ * `'unsafe-inline'` en script-src es deliberado y hay que entender por qué: Next inyecta su
+ * payload de hidratación como script inline, y Clarity y el píxel también son bloques inline.
+ * La alternativa son nonces, que obligan a renderizar cada página en el momento y tirarían por
+ * tierra el cacheado estático de todo el sitio. Con 'unsafe-inline' se pierde la defensa contra
+ * un script inyectado inline, pero SÍ se bloquea cargar un script desde un dominio ajeno, que es
+ * la forma habitual de un ataque de este tipo.
+ *
+ * Sale primero como `-Report-Only`: avisa en la consola del navegador sin romper nada. Se
+ * comprueba página por página y sólo entonces se activa.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://www.clarity.ms https://*.clarity.ms https://connect.facebook.net",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://img.youtube.com https://i.ytimg.com https://*.clarity.ms https://www.facebook.com",
+  "font-src 'self' data:",
+  "connect-src 'self' https://*.clarity.ms https://www.facebook.com https://connect.facebook.net",
+  "frame-src 'none'",
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  "upgrade-insecure-requests",
+].join('; ')
+
 const CABECERAS = [
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+  { key: 'Content-Security-Policy-Report-Only', value: CSP },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), browsing-topics=()' },
