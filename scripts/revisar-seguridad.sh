@@ -163,7 +163,28 @@ V=$(curl -s -o /dev/null -w '%{http_code}' --max-time 12 https://hypeon-website.
 [ "$V" = "200" ] && AVISO "hay una copia viva en hypeon-website.vercel.app: duplica el sitio en una URL que nadie vigila y que deriva del código real" \
   || PASA "no hay copia respondiendo en Vercel"
 
-TITULO "11. ¿Está pasando algo ahora mismo?"
+TITULO "11. La puerta de entrada al servidor (SSH)"
+# El 22 tiene que estar abierto: es por donde se opera. Lo que NO tiene que estar abierto es la
+# autenticación por contraseña. El 19-dic estaba activada y había 51.261 intentos fallidos en seis
+# días desde una granja de IPs (bloque 77.239.124.x, ~2.088 cada una). El dato que decidió: en todo
+# el log, CERO entradas con contraseña — todo el mundo entra con llave, así que apagarlo no rompía
+# nada. ⚠️ Ojo con el orden: /etc/ssh/sshd_config.d/*.conf se incluye en la LÍNEA 12 del fichero
+# principal y en sshd gana la PRIMERA aparición, así que 50-cloud-init.conf mandaba sobre todo.
+SSHCFG=$(ssh -o ConnectTimeout=10 "$SERVIDOR" 'sshd -T 2>/dev/null' 2>/dev/null)
+if [ -z "$SSHCFG" ]; then
+  AVISO "no se pudo leer la configuración efectiva de sshd"
+else
+  echo "$SSHCFG" | grep -qi '^passwordauthentication no' \
+    && PASA "SSH no acepta contraseñas (sólo llave)" \
+    || FALLA "SSH ACEPTA CONTRASEÑAS y el 22 está abierto al mundo: es un blanco de fuerza bruta"
+  echo "$SSHCFG" | grep -qiE '^permitrootlogin (prohibit-password|without-password|no)' \
+    && PASA "root no entra con contraseña" \
+    || FALLA "PermitRootLogin permite contraseña"
+fi
+FALLOS=$(ssh -o ConnectTimeout=10 "$SERVIDOR" 'grep -cE "Failed password|Invalid user" /var/log/auth.log 2>/dev/null' 2>/dev/null)
+[ "${FALLOS:-0}" -gt 1000 ] 2>/dev/null && AVISO "$FALLOS intentos fallidos de SSH en el log: ruido constante. Con las contraseñas apagadas no pueden entrar, pero fail2ban los callaría" || true
+
+TITULO "12. ¿Está pasando algo ahora mismo?"
 # Un pico de leads es la señal barata de un ataque en curso. 61 en dos minutos fue el del 19-dic.
 if command -v psql >/dev/null 2>&1 && grep -q '^ANALYZER_SUPABASE_DB_URL=' ~/.env 2>/dev/null; then
   DBU=$(grep '^ANALYZER_SUPABASE_DB_URL=' ~/.env | cut -d= -f2- | tr -d '"')
