@@ -21,7 +21,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { rutaInternaSegura } from "@/lib/destino-seguro";
+import { rutaInternaSegura, origenPublico } from "@/lib/destino-seguro";
 
 export async function GET(request: NextRequest) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
     await Promise.allSettled(writes);
   }
 
-  const redirectUrl = new URL(dest, request.nextUrl.origin);
+  const redirectUrl = new URL(dest, origenPublico(request.headers));
   redirectUrl.searchParams.set("utm_source", "audit");
   redirectUrl.searchParams.set("utm_medium", "email");
   redirectUrl.searchParams.set("utm_campaign", request.nextUrl.searchParams.get("id")?.slice(0, 120) ?? "unknown");
