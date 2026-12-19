@@ -40,14 +40,17 @@ if (!process.env.VELITE_STARTED && (isDev || isBuild)) {
  * un script inyectado inline, pero SÍ se bloquea cargar un script desde un dominio ajeno, que es
  * la forma habitual de un ataque de este tipo.
  *
- * Sale primero como `-Report-Only`: avisa en la consola del navegador sin romper nada. Se
- * comprueba página por página y sólo entonces se activa.
+ * Salió primero como `-Report-Only` y se comprobó con un navegador real en las cinco páginas
+ * (portada, /chat, /blog, /call, /ads): una sola violación, el píxel de Clarity hacia c.bing.com,
+ * que está añadido abajo. Activa desde el 2026-12-19 con cero violaciones medidas.
  */
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://www.clarity.ms https://*.clarity.ms https://connect.facebook.net",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://img.youtube.com https://i.ytimg.com https://*.clarity.ms https://www.facebook.com",
+  // c.bing.com: Clarity redirige su pixel de sincronizacion de identidad ahi. No se deduce del
+  // codigo: aparecio al cargar la portada en un navegador de verdad con la CSP en modo informe.
+  "img-src 'self' data: blob: https://img.youtube.com https://i.ytimg.com https://*.clarity.ms https://c.bing.com https://www.facebook.com",
   "font-src 'self' data:",
   "connect-src 'self' https://*.clarity.ms https://www.facebook.com https://connect.facebook.net",
   "frame-src 'none'",
@@ -60,8 +63,7 @@ const CSP = [
 
 const CABECERAS = [
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-  { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
-  { key: 'Content-Security-Policy-Report-Only', value: CSP },
+  { key: 'Content-Security-Policy', value: CSP },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), browsing-topics=()' },
