@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev --turbo",
     "build": "velite build && next build",
-    "start": "next start -p 3400",
+    "start": "next start -H 127.0.0.1 -p 3400",
     "lint": "next lint"
   },
   "keywords": [],
