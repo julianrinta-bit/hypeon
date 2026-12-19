@@ -2,6 +2,7 @@
 
 import { headers } from 'next/headers';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { exigirAdsAuth } from '@/lib/ads-guard';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -61,7 +62,14 @@ export type MetaAction = {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function getToken(): string {
+/**
+ * El único punto por el que pasan las siete acciones que operan la cuenta de Meta, y por eso la
+ * compuerta de autenticación vive AQUÍ: así no se puede olvidar en una acción nueva.
+ * Hasta el 2026-12-19 ninguna de las siete comprobaba nada, y `createFullCampaign` crea una
+ * campaña real y gasta dinero real.
+ */
+async function getToken(): Promise<string> {
+  await exigirAdsAuth();
   const token = process.env.META_ACCESS_TOKEN;
   if (!token) throw new Error('META_ACCESS_TOKEN is not set in environment');
   return token;
@@ -101,7 +109,7 @@ export async function getAdPerformance(
   }
 
   try {
-    const token = getToken();
+    const token = await getToken();
     const fields = [
       'ad_id',
       'ad_name',
@@ -183,7 +191,7 @@ export async function getCampaignStatus(): Promise<{ data: CampaignStatus | null
   }
 
   try {
-    const token = getToken();
+    const token = await getToken();
 
     // Campaign
     const campaignParams = new URLSearchParams({
@@ -250,7 +258,7 @@ export async function toggleAdStatus(
   newStatus: 'ACTIVE' | 'PAUSED'
 ): Promise<MetaAction> {
   try {
-    const token = getToken();
+    const token = await getToken();
 
     const res = await fetch(`${META_API_BASE}/${adId}`, {
       method: 'POST',
@@ -283,7 +291,7 @@ export async function updateBudget(
   dailyBudgetKRW: number
 ): Promise<MetaAction> {
   try {
-    const token = getToken();
+    const token = await getToken();
 
     // KRW has no fractional units — pass the value directly (no * 100).
     const budgetValue = Math.round(dailyBudgetKRW);
@@ -317,7 +325,7 @@ export async function getAdInsightsDaily(
 ): Promise<{ data: DailyInsight[]; error?: string }> {
   if (adIds.length === 0) return { data: [] };
   try {
-    const token = getToken();
+    const token = await getToken();
     const fields = ['ad_id', 'ad_name', 'date_start', 'clicks', 'impressions', 'spend', 'ctr', 'cpc'].join(',');
 
     const params = new URLSearchParams({
@@ -373,7 +381,7 @@ export async function getAdInsightsDaily(
  */
 export async function listAdImages(): Promise<{ data: AdImage[]; error?: string }> {
   try {
-    const token = getToken();
+    const token = await getToken();
     const params = new URLSearchParams({
       access_token: token,
       fields: 'id,name,url_128,url,status',
@@ -412,7 +420,7 @@ export async function listAdImages(): Promise<{ data: AdImage[]; error?: string 
  */
 export async function createFullCampaign(data: CreateCampaignData): Promise<{ result?: CreateCampaignResult; error?: string }> {
   try {
-    const token = getToken();
+    const token = await getToken();
 
     // Step 1: Create campaign
     const campaignBody = new URLSearchParams({

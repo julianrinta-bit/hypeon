@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useCallback, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import {
   getAdPerformance,
   getCampaignStatus,
@@ -531,15 +530,6 @@ const DEFAULT_WIZARD: WizardData = {
 };
 
 export default function AdsDashboardPage() {
-  const router = useRouter();
-
-  useEffect(() => {
-    const hasCookie = document.cookie
-      .split(';')
-      .some(c => c.trim().startsWith('ads_auth='));
-    if (!hasCookie) router.replace('/ads');
-  }, [router]);
-
   // ── Core state ──────────────────────────────────────────────────────────────
 
   const [datePreset, setDatePreset]     = useState<DatePreset>('today');
