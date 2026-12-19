@@ -23,6 +23,20 @@ const RequestSchema = z.object({
   botTrap: z.string().max(200).optional(),
 });
 
+
+// ── BLOQUEO Y TOPE DE LEADS (2026-12-19) ──────────────────────────────────────────────────────
+// Esa madrugada alguien llamó a este endpoint directamente, sin pasar por la web, con
+// test@example.com y después victim@example.com desde 68.164.180.177 (Hasan Host, Montreal),
+// ajustando el sessionId entre intentos hasta que pasó la validación de formato. Cada llamada
+// dispara un correo a admin@hypeon.media, así que el límite de peticiones no bastaba: lo que hay
+// que limitar es cuántos LEADS puede generar una IP, no cuántas veces puede hablar.
+const IPS_BLOQUEADAS = new Set<string>([
+  '68.164.180.177',
+]);
+
+// Un visitante real deja UN lead. Tres al día por IP es holgado y corta la inundación.
+const LEADS_POR_IP_AL_DIA = 3;
+
 function unavailableResponse(): NextResponse {
   return NextResponse.json(
     {
@@ -41,6 +55,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
     req.headers.get('x-real-ip') ||
     'unknown';
+
+  if (IPS_BLOQUEADAS.has(ip)) {
+    return unavailableResponse();
+  }
 
   const burst = checkRateLimit(`chat:burst:${ip}`, { maxRequests: 5, windowMs: 10_000 });
   if (!burst.allowed) {
@@ -97,6 +115,18 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   const data = parsed.data;
+
+  // El correo a admin@ sale cuando el visitante entrega su email. Ese es el acto caro, y es el
+  // que se limita por IP y por día, aparte de los topes de peticiones de arriba.
+  if (data.stateId === 'AWAIT_EMAIL') {
+    const leads = checkRateLimit(`chat:lead:${ip}`, {
+      maxRequests: LEADS_POR_IP_AL_DIA,
+      windowMs: 86_400_000,
+    });
+    if (!leads.allowed) {
+      return unavailableResponse();
+    }
+  }
 
   if (data.botTrap && data.botTrap.length > 0) {
     return NextResponse.json({
