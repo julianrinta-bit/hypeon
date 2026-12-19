@@ -48,11 +48,15 @@ fi
 
 # ── 2. El perímetro ──────────────────────────────────────────────────────────
 TITULO "2. Puertos abiertos a internet"
-# 8080 es `orbit-pdfs`, que sirve /root/pdfs. El 19-dic tenía `autoindex on`: cualquiera podía
-# navegar y bajarse los CV y cartas de presentación de Julian. Listado apagado ese día; el puerto
-# sigue abierto porque algún enlace puede apuntar a un fichero concreto. Si se confirma que nadie
-# lo usa, se cierra y sale de esta lista.
-ESPERADOS=" 22 80 443 8080 "
+# Sólo 22, 80 y 443. Cualquier otro puerto abierto es un hallazgo.
+#
+# El 19-dic había dos de más. El 3400 era el proceso de Next, por donde entró el ataque. Y el 8080
+# era `orbit-pdfs`, con `autoindex on` sobre /root/pdfs: un listado abierto con los 17 CV y cartas
+# de presentación de Julian, navegables y descargables por cualquiera. Ese día se apagó primero
+# sólo el listado, y fue un arreglo a medias que él cazó en un segundo — sin listado, el que supiera
+# la URL exacta seguía bajándose el fichero. El vhost entero quedó retirado
+# (respaldo en /etc/nginx/respaldos/). Los ficheros siguen en /root/pdfs, sin servir.
+ESPERADOS=" 22 80 443 "
 ABIERTOS=""
 for p in 21 22 25 80 110 143 443 465 587 631 993 1433 2375 3000 3100 3200 3300 3400 5432 5900 6379 8080 8081 8443 9000 9090 11211 27017; do
   timeout 3 bash -c "echo > /dev/tcp/$IP_SERVIDOR/$p" 2>/dev/null && ABIERTOS="$ABIERTOS $p"
