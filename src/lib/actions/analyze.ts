@@ -6,6 +6,7 @@ import { randomBytes } from 'crypto';
 import { validatePromoCode } from '@/lib/promo-codes';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getSupabaseAdmin } from '@/lib/supabase';
+import { ipDelCliente } from '@/lib/ip-cliente';
 
 // ── pgmq client (separate schema) ──────────────────────────────────────────
 
@@ -92,10 +93,7 @@ export async function submitAnalysis(data: {
 
   // 2. Rate limit (5 submissions per IP per hour)
   const headersList = await headers();
-  const ip =
-    headersList.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    headersList.get('x-real-ip') ||
-    'unknown';
+  const ip = ipDelCliente(headersList);
   const rateCheck = checkRateLimit(ip, { maxRequests: 5, windowMs: 3_600_000 });
   if (!rateCheck.allowed) {
     const retryMinutes = Math.ceil(rateCheck.retryAfterMs / 60_000);

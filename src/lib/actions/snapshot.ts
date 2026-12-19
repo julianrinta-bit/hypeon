@@ -2,6 +2,7 @@
 
 import { headers } from 'next/headers';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { ipDelCliente } from '@/lib/ip-cliente';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -303,10 +304,7 @@ async function fetchLastUploadDate(
 export async function fetchChannelSnapshot(channelUrl: string): Promise<SnapshotResult> {
   // 1. Rate limit — 10/IP/hour (generous: no cost, just reading public API)
   const headersList = await headers();
-  const ip =
-    headersList.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    headersList.get('x-real-ip') ||
-    'unknown';
+  const ip = ipDelCliente(headersList);
   const rateCheck = checkRateLimit(`snap:${ip}`, { maxRequests: 10, windowMs: 3_600_000 });
   if (!rateCheck.allowed) {
     const mins = Math.ceil(rateCheck.retryAfterMs / 60_000);

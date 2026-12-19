@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { ipDelCliente } from '@/lib/ip-cliente';
 import { step } from '@/lib/reception-bot/state-machine';
 import { isUnavailable } from '@/lib/reception-bot/circuit-breaker';
 import { UNAVAILABLE_RESPONSES } from '@/lib/data/reception-bot-responses';
@@ -37,6 +38,11 @@ const IPS_BLOQUEADAS = new Set<string>([
 // Un visitante real deja UN lead. Tres al día por IP es holgado y corta la inundación.
 const LEADS_POR_IP_AL_DIA = 3;
 
+// Freno que no mira la IP. Cualquier tope por IP vale lo que valga la IP, y el 19-dic valió
+// cero. Este cuenta TODOS los leads del sitio: 20 por hora está muy por encima de lo normal
+// (en tres meses llegaron 4) y habría cortado aquel ataque en 20 en vez de 61.
+const LEADS_DEL_SITIO_POR_HORA = 20;
+
 function unavailableResponse(): NextResponse {
   return NextResponse.json(
     {
@@ -51,10 +57,7 @@ function unavailableResponse(): NextResponse {
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    req.headers.get('x-real-ip') ||
-    'unknown';
+  const ip = ipDelCliente(req.headers);
 
   if (IPS_BLOQUEADAS.has(ip)) {
     return unavailableResponse();
@@ -119,6 +122,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // El correo a admin@ sale cuando el visitante entrega su email. Ese es el acto caro, y es el
   // que se limita por IP y por día, aparte de los topes de peticiones de arriba.
   if (data.stateId === 'AWAIT_EMAIL') {
+    const global = checkRateLimit('chat:lead:global', {
+      maxRequests: LEADS_DEL_SITIO_POR_HORA,
+      windowMs: 3_600_000,
+    });
+    if (!global.allowed) return unavailableResponse();
+
     const leads = checkRateLimit(`chat:lead:${ip}`, {
       maxRequests: LEADS_POR_IP_AL_DIA,
       windowMs: 86_400_000,

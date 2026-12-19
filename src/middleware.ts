@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ADS_COOKIE, mismoSecreto, tokenEsperado } from '@/lib/ads-guard';
+import { ipDelCliente } from '@/lib/ip-cliente';
 
 /**
  * Cortafuegos de entrada. Corre ANTES que cualquier ruta.
@@ -17,20 +18,15 @@ import { ADS_COOKIE, mismoSecreto, tokenEsperado } from '@/lib/ads-guard';
  * La lista vive aquí, en el código, y no en un panel: así viaja con el repositorio, se revisa en un
  * commit y cualquiera entiende por qué está cada entrada.
  */
+// ⚠️ 68.164.180.177 se apuntó el 19-dic leyendo el PRIMER elemento de x-forwarded-for, que el
+// cliente puede escribir: puede no ser la IP real de nadie. Se deja porque no hace daño, pero
+// no se añade ninguna más sin leerla de x-real-ip con el proceso ya detrás de nginx.
 const IPS_BLOQUEADAS = new Set<string>([
   '68.164.180.177', // 2026-12-19, sondeo de /api/chat descrito arriba
 ]);
 
-function ipDe(req: NextRequest): string {
-  return (
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    req.headers.get('x-real-ip') ||
-    'unknown'
-  );
-}
-
 export function middleware(req: NextRequest): NextResponse {
-  if (IPS_BLOQUEADAS.has(ipDe(req))) {
+  if (IPS_BLOQUEADAS.has(ipDelCliente(req.headers))) {
     // 403 seco, sin cuerpo ni pista de por qué: a quien sondea no se le explica nada.
     return new NextResponse(null, { status: 403 });
   }

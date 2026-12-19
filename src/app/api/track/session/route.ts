@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { ipDelCliente } from '@/lib/ip-cliente';
 
 /**
  * POST /api/track/session — actualiza scroll y tiempo en el sitio de una sesión de visitante.
@@ -12,9 +13,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
  */
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-      ?? req.headers.get('x-real-ip')
-      ?? 'unknown';
+    const ip = ipDelCliente(req.headers);
 
     if (!checkRateLimit(`track:session:${ip}`, { maxRequests: 120, windowMs: 3_600_000 }).allowed) {
       return NextResponse.json({ ok: true }, { status: 200 });

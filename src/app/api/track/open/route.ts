@@ -22,6 +22,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { ipDelCliente } from "@/lib/ip-cliente";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -29,9 +30,7 @@ const PIXEL = Buffer.from(
 );
 
 export async function GET(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-    ?? request.headers.get("x-real-ip")
-    ?? "unknown";
+  const ip = ipDelCliente(request.headers);
 
   if (checkRateLimit(`track:open:${ip}`, { maxRequests: 200, windowMs: 3_600_000 }).allowed) {
     const supabaseHypeon = getSupabaseAdmin();

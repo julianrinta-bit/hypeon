@@ -22,11 +22,10 @@ import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { rutaInternaSegura, origenPublico } from "@/lib/destino-seguro";
+import { ipDelCliente } from "@/lib/ip-cliente";
 
 export async function GET(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-    ?? request.headers.get("x-real-ip")
-    ?? "unknown";
+  const ip = ipDelCliente(request.headers);
 
   const dest = rutaInternaSegura(request.nextUrl.searchParams.get("dest"));
 

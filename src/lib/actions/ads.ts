@@ -3,6 +3,7 @@
 import { headers } from 'next/headers';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { exigirAdsAuth } from '@/lib/ads-guard';
+import { ipDelCliente } from '@/lib/ip-cliente';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -98,10 +99,7 @@ export async function getAdPerformance(
 ): Promise<{ data: AdPerformance[]; error?: string }> {
   // Rate limit: 30 requests per IP per hour (dashboard auto-refreshes)
   const headersList = await headers();
-  const ip =
-    headersList.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    headersList.get('x-real-ip') ||
-    'unknown';
+  const ip = ipDelCliente(headersList);
   const rateCheck = checkRateLimit(`ads:${ip}`, { maxRequests: 30, windowMs: 3_600_000 });
   if (!rateCheck.allowed) {
     const retryMinutes = Math.ceil(rateCheck.retryAfterMs / 60_000);
@@ -180,10 +178,7 @@ export async function getAdPerformance(
 export async function getCampaignStatus(): Promise<{ data: CampaignStatus | null; error?: string }> {
   // Rate limit: 30 requests per IP per hour (dashboard auto-refreshes)
   const headersList = await headers();
-  const ip =
-    headersList.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    headersList.get('x-real-ip') ||
-    'unknown';
+  const ip = ipDelCliente(headersList);
   const rateCheck = checkRateLimit(`ads:${ip}`, { maxRequests: 30, windowMs: 3_600_000 });
   if (!rateCheck.allowed) {
     const retryMinutes = Math.ceil(rateCheck.retryAfterMs / 60_000);

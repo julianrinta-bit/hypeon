@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { headers } from 'next/headers';
 import { getSupabaseAdmin } from '@/lib/supabase';
+import { ipDelCliente } from '@/lib/ip-cliente';
 
 // The 'leads' table is not yet in the generated DB schema (database.types.ts).
 // Until it's added via a migration and schema regeneration, we cast the client
@@ -51,7 +52,7 @@ export async function submitLead(formData: FormData): Promise<LeadResult> {
 
   // Rate limit by IP
   const headersList = await headers();
-  const ip = headersList.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const ip = ipDelCliente(headersList);
   if (!checkRateLimit(ip)) {
     return { success: false, error: 'Too many submissions. Please try again later.' };
   }
